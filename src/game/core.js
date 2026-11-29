@@ -22,9 +22,16 @@ export const MAX_INTEREST = 5;
 export const STORAGE_KEY = 'velvet_roll_stats_v1';
 
 export const STAGE_TARGETS = [
-  300, 800, 2000,
-  5500, 14000, 32000,
-  75000, 175000, 420000
+  250, 350, 500,
+  700, 950, 1300,
+  1800, 2500, 3500,
+  4800, 6600, 9000,
+  12500, 17000, 23500,
+  32000, 44000, 60000,
+  82000, 112000, 155000,
+  210000, 290000, 400000,
+  550000, 750000, 1050000,
+  1450000, 2000000, 2800000
 ];
 
 export const BOSS_MODIFIERS = [
@@ -72,7 +79,7 @@ export function getStageTarget(stage) {
   } else {
     target = STAGE_TARGETS[STAGE_TARGETS.length - 1];
     for (let s = STAGE_TARGETS.length + 1; s <= stage; s++) {
-      target = Math.round((target * 2.35) / 100) * 100;
+      target = Math.round((target * 1.55) / 100) * 100;
     }
   }
   if (state && state.selectedClothId === 'PALLADINS_CLOTH') {
@@ -211,7 +218,7 @@ export function createCardInstance(cardId, forcedEdition = null) {
   const edition = forcedEdition || rollEdition();
   const edDef = EDITIONS[edition];
   const rawPrice = def.basePrice + edDef.priceAdd;
-  const baseShopPrice = Math.max(4, Math.min(8, rawPrice));
+  const baseShopPrice = Math.max(4, rawPrice);
   const price = baseShopPrice + getShopPriceIncrease();
   const sellValue = Math.max(2, Math.floor(baseShopPrice / 2));
   return {
@@ -253,7 +260,7 @@ export const state = {
 
   stage: 1,
   endless: false,
-  targetScore: 300,
+  targetScore: 250,
   stageScore: 0,
   displayScore: 0,
   handsLeft: BASE_HANDS,
@@ -261,6 +268,8 @@ export const state = {
   rerollsUsedThisStage: 0,
   money: 4,
   activeBoss: null,
+  upcomingBoss: null,
+  upcomingBossStage: 0,
   usedBossIds: [],
   bestHandScore: 0,
   totalMoneyEarned: 0,
@@ -312,6 +321,7 @@ export const state = {
   hoveredCard: null,
   hoveredCloth: null,
   hoveredTicket: null,
+  hoveredBoss: null,
   hoveredDieIdx: -1,
   focusedActiveUid: null,
   drag: null,
@@ -326,6 +336,19 @@ export const state = {
   hitFlash: 0,
   scoreTickAccum: 0
 };
+
+export function rollUpcomingBoss(bossStage = 3) {
+  let pool = BOSS_MODIFIERS.filter(b => !state.usedBossIds.includes(b.id));
+  if (pool.length === 0) {
+    state.usedBossIds = [];
+    pool = BOSS_MODIFIERS;
+  }
+  const boss = pool[Math.floor(Math.random() * pool.length)];
+  state.upcomingBoss = boss;
+  state.upcomingBossStage = bossStage;
+  state.usedBossIds.push(boss.id);
+  return boss;
+}
 
 export function getTicketStacks(id) {
   return (state.tickets && state.tickets[id]) || 0;

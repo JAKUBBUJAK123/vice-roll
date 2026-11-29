@@ -6,8 +6,9 @@ import { POTION_CATALOG, POTION_BY_ID } from '../config/potions.js';
 import { ARTEFACT_CATALOG, ARTEFACT_BY_ID } from '../config/artefacts.js';
 import { MAX_DICE_COUNT, DICE_UPGRADE_CATALOG, getDynamicDiceLayout, createPoolDie } from '../config/dices.js';
 import { sfx } from '../engines/soundEngine.js';
+import { fmtNum } from '../engines/ui.js';
 import {
-  state, createCardInstance, getShopPriceIncrease, saveStats, getTicketStacks,
+  STAGE_TARGETS, state, createCardInstance, getShopPriceIncrease, saveStats, rollUpcomingBoss, getTicketStacks,
   getMaxPotionSlots, getMaxArtefactSlots, getMaxCardSlots,
   getShopCardSlotCount, getShopRerollCost,
   showNotice, spawnPopup, spawnParticles
@@ -27,7 +28,7 @@ export function claimCashOut() {
 
   if (state.cashOutData.isRunVictory) {
     state.stats.wins = (state.stats.wins || 0) + 1;
-    state.stats.bestStage = Math.max(state.stats.bestStage, 9);
+    state.stats.bestStage = Math.max(state.stats.bestStage, STAGE_TARGETS.length);
     saveStats(state.stats);
     state.mode = 'VICTORY';
     sfx.victory();
@@ -244,7 +245,7 @@ export function usePotion(slotIdx) {
     sfx.buyCard();
     spawnPopup(480, 52, '-20% GOAL!', '#A78BFA', 24);
     spawnParticles(480, 48, 20, ['#A78BFA', '#DDD6FE', '#FFFFFF'], 70, 220);
-    showNotice(`Ghost Brew reduced target score to ${state.targetScore.toLocaleString('en-US')}!`, 2.2);
+    showNotice(`Ghost Brew reduced target score to ${fmtNum(state.targetScore)}!`, 2.2);
     if (state.stageScore >= state.targetScore) {
       state.pendingAfterScore = 'CASH_OUT';
       finishScoringPhase();
@@ -391,6 +392,11 @@ export function enterShop() {
   state.workshopTarget = null;
   state.focusedActiveUid = null;
   state.shopRerollsUsed = 0;
+  const nextStage = state.stage + 1;
+  const nextCycleBossStage = Math.ceil(nextStage / 3) * 3;
+  if (!state.upcomingBoss || state.upcomingBossStage !== nextCycleBossStage) {
+    rollUpcomingBoss(nextCycleBossStage);
+  }
   rollStakeTicketIfNeeded();
   rollShopInventory();
 }

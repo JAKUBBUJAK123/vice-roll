@@ -140,6 +140,7 @@ function render() {
   state.hoveredArtefact = null;
   state.hoveredCloth = null;
   state.hoveredTicket = null;
+  state.hoveredBoss = null;
   state.hoveredCollectionItem = null;
   state.hoveredDieIdx = (state.mode === 'PLAYING' && !state.modal)
     ? findHoveredDieIndex(state, state.mouseX, state.mouseY)
@@ -190,7 +191,7 @@ function render() {
   if (state.drag && state.drag.active) cursor = 'grabbing';
   else if (state.hoverButtonId) cursor = 'pointer';
   else if (state.hoveredCard) cursor = state.hoveredCard.zone === 'active' ? 'grab' : 'pointer';
-  else if (state.hoveredPotion || state.hoveredArtefact || state.hoveredCloth || state.hoveredTicket || state.hoveredCollectionItem) cursor = 'pointer';
+  else if (state.hoveredPotion || state.hoveredArtefact || state.hoveredCloth || state.hoveredTicket || state.hoveredBoss || state.hoveredCollectionItem) cursor = 'pointer';
   else if (state.hoveredDieIdx !== -1) cursor = 'pointer';
   canvas.style.cursor = cursor;
 }

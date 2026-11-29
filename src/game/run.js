@@ -9,8 +9,8 @@ import { DICE_COUNT, DICE_SIDES, FACE_MOD_META, createPoolDie, createFreshDice }
 import { sfx } from '../engines/soundEngine.js';
 import { fmtNum, fmtMult } from '../engines/ui.js';
 import {
-  MAX_INTEREST, BOSS_MODIFIERS, state, saveStats, getStageTarget, getStageBaseReward,
-  resolveDiceAndEvaluateHand, getTicketStacks, getMaxSelectDice, hasArtefact,
+  MAX_INTEREST, STAGE_TARGETS, BOSS_MODIFIERS, state, saveStats, getStageTarget, getStageBaseReward,
+  resolveDiceAndEvaluateHand, rollUpcomingBoss, getTicketStacks, getMaxSelectDice, hasArtefact,
   getStageMaxHands, getStageMaxRerolls, showNotice, addShake, spawnPopup, spawnParticles
 } from './core.js';
 
@@ -53,6 +53,9 @@ export function startNewRun(clothId = null, difficultyId = null) {
   state.hoveredArtefact = null;
   state.clonePotionSlotIdx = null;
   state.usedBossIds = [];
+  state.activeBoss = null;
+  state.upcomingBoss = null;
+  state.upcomingBossStage = 0;
   state.bestHandScore = 0;
   state.totalMoneyEarned = 0;
   state.handsPlayedRun = 0;
@@ -98,18 +101,17 @@ export function startStage(stageNum) {
   state.gildedTonicActive = state.pendingGildedTonic || 0;
   state.pendingGildedTonic = 0;
 
-  // Assign Boss every 3rd stage
+  // Ensure upcoming boss for the current 3-stage cycle is rolled in advance
+  const cycleBossStage = Math.ceil(stageNum / 3) * 3;
+  if (!state.upcomingBoss || state.upcomingBossStage !== cycleBossStage) {
+    rollUpcomingBoss(cycleBossStage);
+  }
+
+  // Activate Boss every 3rd stage
   if (stageNum % 3 === 0) {
-    let pool = BOSS_MODIFIERS.filter(b => !state.usedBossIds.includes(b.id));
-    if (pool.length === 0) {
-      state.usedBossIds = [];
-      pool = BOSS_MODIFIERS;
-    }
-    const boss = pool[Math.floor(Math.random() * pool.length)];
-    state.activeBoss = boss;
-    state.usedBossIds.push(boss.id);
+    state.activeBoss = state.upcomingBoss;
     sfx.bossIntro();
-    showNotice('BOSS CURSE: ' + boss.name + ' — ' + boss.short, 2.8);
+    showNotice('BOSS CURSE: ' + state.activeBoss.name + ' — ' + state.activeBoss.short, 2.8);
   } else {
     state.activeBoss = null;
   }
@@ -1002,7 +1004,7 @@ export function finishScoringPhase() {
       interest,
       total,
       claimed: false,
-      isRunVictory: state.stage === 9 && !state.endless
+      isRunVictory: state.stage === STAGE_TARGETS.length && !state.endless
     };
     state.cashOutReveal = 0;
     state.mode = 'CASH_OUT';

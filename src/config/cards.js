@@ -23,10 +23,10 @@ export const RARITY_BY_NAME = {
 };
 
 export const RARITY_SPAWN_CHANCES = {
-  1: 0.53,
-  2: 0.33,
-  3: 0.1,
-  4: 0.04
+  1: 0.60,
+  2: 0.28,
+  3: 0.095,
+  4: 0.025
 };
 
 export const CARD_CATALOG = [
@@ -295,7 +295,7 @@ export const CARD_CATALOG = [
     }
   },
   {
-    id: '3D', rank: '3', suit: 'diamonds', name: '3 of Diamonds', rarity: 'common', rarityId: 2, basePrice: 4,
+    id: '3D', rank: '3', suit: 'diamonds', name: '3 of Diamonds', rarity: 'common', rarityId: 1, basePrice: 4,
     tag: 'ECON',
     desc: 'Earn +$1 for each Reroll left at the end of a chapter.',
     cashOutRerolls: 1,
@@ -410,31 +410,36 @@ export function pickWeightedShopCard(pool, luckyStacks = 0) {
 
   // Lucky Clover boosts Rare (3) and Epic (4) odds
   const weights = luckyStacks >= 2
-    ? { 1: 0.20, 2: 0.28, 3: 0.34, 4: 0.18 }
+    ? { 1: 0.36, 2: 0.34, 3: 0.22, 4: 0.08 }
     : luckyStacks === 1
-      ? { 1: 0.34, 2: 0.30, 3: 0.26, 4: 0.10 }
+      ? { 1: 0.48, 2: 0.32, 3: 0.15, 4: 0.05 }
       : RARITY_SPAWN_CHANCES;
 
-  let totalWeight = 0;
-  for (const tierStr of Object.keys(CARD_RARITIES)) {
-    const tier = Number(tierStr);
-    if (buckets[tier].length > 0) {
-      totalWeight += weights[tier] || 0;
+  let roll = Math.random();
+  let chosenTier = 1;
+  for (const tier of [1, 2, 3, 4]) {
+    roll -= weights[tier] || 0;
+    if (roll <= 0) {
+      chosenTier = tier;
+      break;
     }
   }
 
-  if (totalWeight <= 0) {
-    return pool[Math.floor(Math.random() * pool.length)];
+  // If the rolled tier's bucket is empty (e.g. player already owns all Common cards),
+  // fall back to the nearest lower available tier first (or lowest available tier)
+  // so an empty Common bucket does not artificially inflate Epic drop rates.
+  if (buckets[chosenTier] && buckets[chosenTier].length > 0) {
+    const list = buckets[chosenTier];
+    return list[Math.floor(Math.random() * list.length)];
   }
-
-  let roll = Math.random() * totalWeight;
-  for (const tierStr of Object.keys(CARD_RARITIES)) {
-    const tier = Number(tierStr);
-    if (buckets[tier].length === 0) continue;
-    roll -= weights[tier] || 0;
-    if (roll <= 0) {
-      const list = buckets[tier];
-      return list[Math.floor(Math.random() * list.length)];
+  for (let t = chosenTier - 1; t >= 1; t--) {
+    if (buckets[t].length > 0) {
+      return buckets[t][Math.floor(Math.random() * buckets[t].length)];
+    }
+  }
+  for (let t = 1; t <= 4; t++) {
+    if (buckets[t].length > 0) {
+      return buckets[t][Math.floor(Math.random() * buckets[t].length)];
     }
   }
 

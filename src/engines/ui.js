@@ -28,10 +28,21 @@ import {
 import { sfx } from './soundEngine.js';
 
 export function fmtNum(n) {
+  if (!Number.isFinite(n)) return 'INF';
+  if (Math.abs(n) >= 1e11) {
+    return n.toExponential(2).replace('+', '').replace(/\.?0+e/, 'e');
+  }
   return Math.round(n).toLocaleString('en-US');
 }
 
 export function fmtMult(n) {
+  if (!Number.isFinite(n)) return 'INF';
+  if (Math.abs(n) >= 1e11) {
+    return n.toExponential(2).replace('+', '').replace(/\.?0+e/, 'e');
+  }
+  if (Math.abs(n) >= 1000) {
+    return Math.round(n).toLocaleString('en-US');
+  }
   const r = Math.round(n * 10) / 10;
   return Number.isInteger(r) ? String(r) : r.toFixed(1);
 }
@@ -154,12 +165,22 @@ export function drawLeftHUD(ctx, state, uiCtx) {
     r: 10
   });
 
-  // Left Section: Chapter / Stage Badge & Boss curse
+  // Left Section: Chapter / Stage Badge & Active Boss Curse
   const isBoss = Boolean(state.activeBoss);
   const stageLabel = getStageLabel(state.stage);
-  const stageStr = state.endless ? `ENDLESS ${state.stage}` : `CHAPTER ${state.stage} / 9`;
+  const stageStr = state.endless ? `ENDLESS ${state.stage}` : `CHAPTER ${state.stage} / 30`;
+  const bossBadgeRect = { x: rx + 12, y: ry + 10, w: 240, h: rh - 20 };
+  const bossHovered = !state.modal && isBoss && hitTest(state.mouseX, state.mouseY, bossBadgeRect);
+  if (bossHovered) {
+    state.hoveredBoss = {
+      boss: state.activeBoss,
+      isActive: true,
+      stageNum: state.stage,
+      rect: bossBadgeRect
+    };
+  }
 
-  drawBevelPanel(ctx, rx + 12, ry + 10, 240, rh - 20, {
+  drawBevelPanel(ctx, bossBadgeRect.x, bossBadgeRect.y, bossBadgeRect.w, bossBadgeRect.h, {
     fill: isBoss ? '#2A1020' : COLORS.railPanel,
     border: isBoss ? COLORS.multRed : COLORS.brass,
     lip: 2,
@@ -173,9 +194,9 @@ export function drawLeftHUD(ctx, state, uiCtx) {
   ctx.fillText(stageStr + ' · ' + stageLabel, rx + 24, ry + 17);
 
   if (isBoss) {
-    ctx.font = '800 13px ui-sans-serif, system-ui, sans-serif';
+    ctx.font = '800 12px ui-sans-serif, system-ui, sans-serif';
     ctx.fillStyle = '#FFE4E6';
-    ctx.fillText('☠ ' + state.activeBoss.name, rx + 24, ry + 34);
+    ctx.fillText(`Stage Boss: ${state.activeBoss.name}`, rx + 24, ry + 34);
     ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
     ctx.fillStyle = '#FDA4AF';
     ctx.fillText(state.activeBoss.short, rx + 24, ry + 52);
@@ -209,18 +230,22 @@ export function drawLeftHUD(ctx, state, uiCtx) {
   ctx.fillStyle = COLORS.textMuted;
   ctx.fillText('STAGE SCORE', mx + 16, my + 10);
 
-  ctx.font = '900 24px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const dispScoreStr = fmtNum(state.displayScore);
+  const dispFontPx = dispScoreStr.length > 11 ? 18 : dispScoreStr.length > 9 ? 20 : 24;
+  ctx.font = `900 ${dispFontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.fillStyle = state.stageScore >= state.targetScore ? '#6EE7B7' : COLORS.textMain;
-  ctx.fillText(fmtNum(state.displayScore), mx + 16, my + 24);
+  ctx.fillText(dispScoreStr, mx + 16, my + 24);
 
   ctx.textAlign = 'right';
   ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillStyle = COLORS.textMuted;
   ctx.fillText('GOAL TARGET', mx + mw - 16, my + 10);
 
-  ctx.font = '900 24px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const targScoreStr = fmtNum(state.targetScore);
+  const targFontPx = targScoreStr.length > 11 ? 18 : targScoreStr.length > 9 ? 20 : 24;
+  ctx.font = `900 ${targFontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.fillStyle = COLORS.goldLight;
-  ctx.fillText(fmtNum(state.targetScore), mx + mw - 16, my + 24);
+  ctx.fillText(targScoreStr, mx + mw - 16, my + 24);
 
   // Horizontal progress bar
   const barX = mx + 16, barY = my + 51, barW = mw - 32, barH = 8;
@@ -354,9 +379,11 @@ export function drawLeftHUD(ctx, state, uiCtx) {
   ctx.font = '800 10px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillStyle = COLORS.baseLight;
   ctx.fillText('BASE', basePillX + 26, pillY + pillH / 2);
-  ctx.font = '900 20px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const baseStr = fmtNum(state.basePoints);
+  const baseFontPx = baseStr.length > 7 ? 13 : baseStr.length > 5 ? 16 : 20;
+  ctx.font = `900 ${baseFontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(fmtNum(state.basePoints), basePillX + 74, pillY + pillH / 2 + 1);
+  ctx.fillText(baseStr, basePillX + 74, pillY + pillH / 2 + 1);
 
   ctx.font = '900 20px ui-sans-serif, system-ui, sans-serif';
   ctx.fillStyle = COLORS.brassBright;
@@ -372,9 +399,11 @@ export function drawLeftHUD(ctx, state, uiCtx) {
   ctx.font = '800 10px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillStyle = COLORS.multLight;
   ctx.fillText('MULT', multPillX + 26, pillY + pillH / 2);
-  ctx.font = '900 20px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const multStr = fmtMult(state.mult);
+  const multFontPx = multStr.length > 7 ? 13 : multStr.length > 5 ? 16 : 20;
+  ctx.font = `900 ${multFontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(fmtMult(state.mult), multPillX + 74, pillY + pillH / 2 + 1);
+  ctx.fillText(multStr, multPillX + 74, pillY + pillH / 2 + 1);
 
   const eqX = multPillX + pillW + 20;
   ctx.textAlign = 'left';
@@ -385,9 +414,11 @@ export function drawLeftHUD(ctx, state, uiCtx) {
   const projTotal = state.mode === 'SCORING' && state.scoringHandTotal > 0
     ? state.scoringHandTotal
     : Math.round(state.basePoints * state.mult);
-  ctx.font = '900 22px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const projStr = fmtNum(projTotal);
+  const projFontPx = projStr.length > 11 ? 16 : projStr.length > 8 ? 19 : 22;
+  ctx.font = `900 ${projFontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.fillStyle = projTotal > 0 ? COLORS.goldLight : COLORS.textDim;
-  ctx.fillText(fmtNum(projTotal), eqX + 18, pillY + pillH / 2 + 1);
+  ctx.fillText(projStr, eqX + 18, pillY + pillH / 2 + 1);
 }
 
 // ============================================================================
@@ -731,7 +762,7 @@ export function drawCashOutPanel(ctx, state, uiCtx) {
   ctx.textBaseline = 'top';
   ctx.font = '900 26px ui-sans-serif, system-ui, sans-serif';
   ctx.fillStyle = '#5EEAD4';
-  ctx.fillText(d.isRunVictory ? 'CHAPTER 9 BOSS CONQUERED!' : `CHAPTER ${state.stage} CLEARED!`, x + w / 2, y + 22);
+  ctx.fillText(d.isRunVictory ? 'CHAPTER 30 BOSS CONQUERED!' : `CHAPTER ${state.stage} CLEARED!`, x + w / 2, y + 22);
 
   ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.fillStyle = COLORS.textMuted;
@@ -1091,7 +1122,7 @@ export function drawShopArena(ctx, state, uiCtx) {
     onClick: rerollShop
   });
 
-  registerButton(ctx, state, 'shop_next', sideX, wy + 122, sideW, 76, `CHAPTER ${nextStage} ▸`, {
+  registerButton(ctx, state, 'shop_next', sideX, wy + 114, sideW, 72, `CHAPTER ${nextStage} ▸`, {
     fill: '#6D28D9',
     hoverFill: '#7C3AED',
     border: '#C4B5FD',
@@ -1102,11 +1133,48 @@ export function drawShopArena(ctx, state, uiCtx) {
     onClick: () => startStage(nextStage)
   });
 
-  ctx.textAlign = 'center';
-  ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
-  ctx.fillStyle = COLORS.textMuted;
-  ctx.fillText('Save $5 increments', sideX + sideW / 2, wy + 232);
-  ctx.fillText('for up to +$5 Interest', sideX + sideW / 2, wy + 248);
+  if (state.upcomingBoss) {
+    const bx = sideX, by = wy + 198, bw = sideW, bh = 104;
+    const bossStageNum = state.upcomingBossStage || (Math.ceil(nextStage / 3) * 3);
+    const bRect = { x: bx, y: by, w: bw, h: bh };
+    const bHover = !state.modal && hitTest(state.mouseX, state.mouseY, bRect);
+    if (bHover) {
+      state.hoveredBoss = {
+        boss: state.upcomingBoss,
+        isActive: false,
+        stageNum: bossStageNum,
+        rect: bRect
+      };
+    }
+    drawBevelPanel(ctx, bx, by, bw, bh, {
+      fill: bHover ? '#311326' : '#220D1B',
+      border: bHover ? '#FDA4AF' : COLORS.multRed,
+      lip: 2,
+      r: 8
+    });
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.font = '800 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = COLORS.multLight;
+    ctx.fillText(`STAGE BOSS`, bx + bw / 2, by + 10);
+
+    ctx.font = '800 12.5px ui-sans-serif, system-ui, sans-serif';
+    ctx.fillStyle = '#FFE4E6';
+    ctx.fillText(state.upcomingBoss.name, bx + bw / 2, by + 28);
+
+    ctx.font = '600 10.5px ui-sans-serif, system-ui, sans-serif';
+    ctx.fillStyle = '#FDE68A';
+    const bLines = wrapLines(ctx, state.upcomingBoss.short, bw - 18);
+    bLines.slice(0, 2).forEach((ln, i) => {
+      ctx.fillText(ln, bx + bw / 2, by + 48 + i * 14);
+    });
+  } else {
+    ctx.textAlign = 'center';
+    ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+    ctx.fillStyle = COLORS.textMuted;
+    ctx.fillText('Save $5 increments', sideX + sideW / 2, wy + 232);
+    ctx.fillText('for up to +$5 Interest', sideX + sideW / 2, wy + 248);
+  }
 }
 
 export function drawCardTooltip(ctx, state, uiCtx) {
@@ -1991,17 +2059,29 @@ export function drawClothAndTicketTooltips(ctx, state, uiCtx) {
           desc: state.hoveredTicket.ticket.desc,
           rect: state.hoveredTicket.rect
         }
-      : null;
+      : state.hoveredBoss
+        ? {
+            title: `Stage Boss: ${state.hoveredBoss.boss.name}`,
+            badge: state.hoveredBoss.isActive ? 'ACTIVE BOSS' : `CH.${state.hoveredBoss.stageNum} BOSS`,
+            color: COLORS.multLight,
+            desc: state.selectedClothId === 'PALLADINS_CLOTH'
+              ? `${state.hoveredBoss.boss.desc} (Paladin's Cloth: Immune to Boss Curses!)`
+              : state.hoveredBoss.boss.desc,
+            rect: state.hoveredBoss.rect
+          }
+        : null;
 
   if (!target) return;
 
-  const tipW = 276;
+  const tipW = 284;
   ctx.font = '600 12.5px ui-sans-serif, system-ui, sans-serif';
   const descLines = wrapLines(ctx, target.desc, tipW - 26);
   const tipH = 66 + descLines.length * 17;
 
   const tx = clamp(target.rect.x + target.rect.w / 2 - tipW / 2, 18, LOGICAL_W - tipW - 18);
-  const ty = clamp(target.rect.y - tipH - 12, 14, LOGICAL_H - tipH - 14);
+  let ty = target.rect.y - tipH - 12;
+  if (ty < 14) ty = target.rect.y + target.rect.h + 12;
+  ty = clamp(ty, 14, LOGICAL_H - tipH - 14);
 
   drawBevelPanel(ctx, tx, ty, tipW, tipH, {
     fill: 'rgba(14, 10, 26, 0.97)',
@@ -2063,14 +2143,14 @@ export function drawEndModal(ctx, state, isVictory, uiCtx) {
   ctx.fillStyle = COLORS.textMuted;
   ctx.fillText(
     isVictory
-      ? 'You conquered all 9 chapters and 3 Boss Curses!'
+      ? 'You conquered all 30 chapters and 10 Boss Curses!'
       : `Fell short at Chapter ${state.stage} (${fmtNum(state.stageScore)} / ${fmtNum(state.targetScore)})`,
     x + w / 2,
     y + 82
   );
 
   const rows = [
-    ['Chapter Reached', state.endless ? `Endless ${state.stage}` : `${state.stage} / 9`],
+    ['Chapter Reached', state.endless ? `Endless ${state.stage}` : `${state.stage} / 30`],
     ['Best Single Hand', fmtNum(state.bestHandScore)],
     ['Hands Scored', String(state.handsPlayedRun)],
     ['Total Gold Earned', '$' + state.totalMoneyEarned],
